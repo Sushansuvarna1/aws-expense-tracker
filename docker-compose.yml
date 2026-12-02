@@ -1,0 +1,35 @@
+# Runs Postgres and the API together on your laptop with one command:
+#   docker compose up --build
+# Postgres is on port 5433 so it does not clash with a Postgres you may
+# already have on the default port 5432.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: expenses
+      POSTGRES_PASSWORD: expenses # local only; on AWS the password lives in RDS settings
+      POSTGRES_DB: expenses
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expenses"]
+      interval: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      PORT: 4000
+      # Inside Docker, containers reach each other by service name ("db").
+      DATABASE_URL: postgres://expenses:expenses@db:5432/expenses
+      CORS_ORIGIN: "*"
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
